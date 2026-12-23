@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>온기신호등</title>
+<meta name="claude:search" content="추위를 참는 어르신을 먼저 찾도록 돕는 돌봄 안내 시연 화면. 생활지원사용 휴대폰 화면과 AI 분석 상황판이 나란히 있고, 조절 막대를 움직이면 위험 점수와 할 일이 바뀝니다. 가상 데이터와 규칙 기반 점수를 사용합니다.">
+<style>
+/* layout: phone 38% | dashboard 62%, tabs under 900px */
+:root{
+  --bg:#eef1f5; --card:#fff; --ink:#152033; --sub:#5b6678; --line:#e3e8ef; --brand:#c2410c;
+  --ok:#15803d; --ok-bg:#e8f6ed; --warn:#a16207; --warn-bg:#fdf4d8; --bad:#c81e1e; --bad-bg:#fdecec;
+  --state:var(--warn); --state-bg:var(--warn-bg);
+  --shadow:0 1px 2px rgba(21,32,51,.05),0 8px 24px rgba(21,32,51,.06);
+  --font:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+  color-scheme:light;
+}
+body[data-level="ok"]{--state:var(--ok);--state-bg:var(--ok-bg)}
+body[data-level="bad"]{--state:var(--bad);--state-bg:var(--bad-bg)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;word-break:keep-all}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 24px;background:var(--card);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:12px}
+.lamp{display:flex;gap:4px;padding:7px 8px;border-radius:99px;background:var(--ink)}
+.lamp i{width:9px;height:9px;border-radius:50%;background:#46526a}
+.lamp i:nth-child(1){background:#f87171}.lamp i:nth-child(2){background:#fbbf24}.lamp i:nth-child(3){background:#4ade80}
+h1{font-size:20px;letter-spacing:-.02em;line-height:1.3}
+header p{font-size:13px;color:var(--sub)}
+.badge{font-size:12px;font-weight:600;color:var(--sub);border:1px solid var(--line);border-radius:99px;padding:5px 12px;white-space:nowrap}
+
+.tabs{display:none}
+main{display:grid;grid-template-columns:38fr 62fr;gap:24px;padding:24px;max-width:1500px;margin:0 auto;align-items:start}
+main>section{min-width:0}
+.pane-title{font-size:13px;font-weight:700;color:var(--sub);margin-bottom:12px}
+
+/* phone */
+.phone{width:100%;max-width:380px;margin:0 auto;background:#0f1729;border-radius:52px;padding:11px;box-shadow:0 30px 60px rgba(15,23,41,.28),inset 0 0 0 2px #39445c}
+.screen{position:relative;background:#f6f7f9;border-radius:42px;overflow:hidden;height:760px;display:flex;flex-direction:column}
+.statusbar{display:flex;justify-content:space-between;align-items:center;padding:12px 28px 6px;font-size:13px;font-weight:700}
+.island{width:92px;height:26px;border-radius:99px;background:#0f1729}
+.app{flex:1;overflow-y:auto;padding:8px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.app>*{flex:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:var(--shadow)}
+.who{display:flex;align-items:center;gap:12px}
+.avatar{width:44px;height:44px;border-radius:50%;background:#ffe8d9;color:var(--brand);display:grid;place-items:center;font-weight:800}
+.who small,.muted{color:var(--sub);font-size:13px}
+.who b{display:block;font-size:17px}
+.signal{background:var(--state-bg);border-color:transparent;text-align:center}
+.score{font-size:72px;font-weight:800;line-height:1.05;color:var(--state);font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.score span{font-size:18px;font-weight:600;color:var(--sub);letter-spacing:0}
+.pill{display:inline-block;background:var(--state);color:#fff;font-weight:700;border-radius:99px;padding:3px 14px;font-size:14px}
+.signal p{margin-top:8px;font-weight:600}
+h2{font-size:15px;margin-bottom:10px}
+.todo{list-style:none;display:flex;flex-direction:column;gap:8px}
+.todo button{width:100%;display:flex;gap:10px;align-items:center;text-align:left;background:#f6f7f9;border:1px solid var(--line);border-radius:12px;padding:11px 12px;font-weight:600}
+.todo .box{width:22px;height:22px;flex:none;border-radius:7px;border:2px solid #b6c0ce;display:grid;place-items:center;font-size:13px;background:#fff;color:transparent}
+.todo button[aria-pressed="true"]{color:var(--sub);text-decoration:line-through}
+.todo button[aria-pressed="true"] .box{background:var(--ok);border-color:var(--ok);color:#fff}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:12px;font-weight:700}
+.btn:hover{border-color:#aab5c5}
+.btn.primary{grid-column:1/-1;background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.danger{grid-column:1/-1;background:var(--bad);border-color:var(--bad);color:#fff}
+.note{font-size:13px;background:#eef2ff;border-radius:12px;padding:10px 12px}
+.note:empty{display:none}
+.sos{position:absolute;inset:0;background:var(--bad);color:#fff;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:32px;text-align:center}
+.sos[hidden]{display:none}
+.sos strong{font-size:44px;line-height:1.2}
+.sos .btn{color:var(--ink)}
+
+/* dashboard */
+.board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.board .wide{grid-column:1/-1}
+.scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.scenes button{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px;text-align:left;font-weight:700;box-shadow:var(--shadow)}
+.scenes small{display:block;font-weight:500;color:var(--sub);font-size:12px}
+.scenes button[aria-pressed="true"]{border-color:var(--ink)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+svg{display:block;width:100%;height:auto}
+.factor{margin-bottom:12px}
+.factor div{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px}
+.factor b{font-variant-numeric:tabular-nums}
+.track{height:10px;border-radius:99px;background:#edf0f4;overflow:hidden}
+.fill{height:100%;border-radius:99px;background:var(--brand);transition:width .3s}
+.total{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px;font-weight:700}
+.total b{color:var(--state);font-size:20px}
+.reasons{list-style:none;display:flex;flex-direction:column;gap:8px}
+.reasons li{border-left:4px solid var(--state);background:#f6f7f9;border-radius:0 10px 10px 0;padding:8px 12px;font-size:14px}
+.sliders{display:grid;grid-template-columns:1fr 1fr;gap:16px 28px}
+.sliders label{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:14px}
+.sliders output{color:var(--brand);font-weight:800;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--brand);height:32px}
+footer{grid-column:1/-1;text-align:center;font-size:12px;color:var(--sub)}
+@media (prefers-reduced-motion:reduce){.fill{transition:none}}
+
+@media (max-width:1150px){.board{grid-template-columns:1fr}}
+@media (max-width:900px){
+  header{padding:12px 16px}
+  .badge,header p,.pane-title{display:none}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px 16px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  .tabs button{border:0;border-radius:10px;padding:10px;background:#edf0f4;font-weight:700;color:var(--sub)}
+  .tabs button[aria-selected="true"]{background:var(--ink);color:#fff}
+  main{display:block;padding:16px}
+  main>section{display:none}
+  main>section.active{display:block}
+  .phone{max-width:460px;background:none;padding:0;box-shadow:none;border-radius:0}
+  .screen{height:auto;min-height:640px;background:none;border-radius:0;overflow:visible}
+  .statusbar{display:none}
+  .app{padding:0;overflow:visible}
+  .sos{border-radius:18px;justify-content:flex-start;padding-top:64px}
+  footer{margin-top:16px}
+}
+@media (max-width:520px){.sliders{grid-template-columns:1fr}.scenes{gap:6px}.scenes button{padding:10px 8px;font-size:13px}}
+</style>
+</head>
+<body data-level="warn">
+
+<header>
+  <div class="logo">
+    <span class="lamp" aria-hidden="true"><i></i><i></i><i></i></span>
+    <div><h1>온기신호등</h1><p>추위를 참는 어르신을 먼저 찾아, 따뜻한 손길을 연결합니다.</p></div>
+  </div>
+  <span class="badge">시연용 · 가상 데이터</span>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="citizen">시민 앱</button>
+  <button role="tab" aria-selected="false" data-tab="analysis">AI 분석판</button>
+</nav>
+
+<main>
+  <section id="citizen" class="active">
+    <div class="pane-title">시민 앱 · 생활지원사 이미정 님</div>
+    <div class="phone">
+      <div class="screen">
+        <div class="statusbar" aria-hidden="true"><span>8:40</span><span class="island"></span><span>78%</span></div>
+        <div class="app">
+          <div class="card who">
+            <div class="avatar" aria-hidden="true">김</div>
+            <div><b>김○○ 어르신</b><small>78세 · 혼자 거주 · 방문 대상</small></div>
+          </div>
+          <div class="card signal" aria-live="polite">
+            <span class="pill" id="level">주의 필요</span>
+            <div class="score"><b id="score">53</b><span> / 100</span></div>
+            <p id="message">오늘 안에 전화하고 난방비 걱정을 확인하세요.</p>
+          </div>
+          <div class="card">
+            <h2>지금 할 행동 3가지</h2>
+            <ul class="todo" id="todo"></ul>
+          </div>
+          <div class="actions">
+            <button class="btn primary" id="call">어르신께 전화하기</button>
+            <button class="btn" id="support">지원 제도 안내</button>
+            <button class="btn" id="speak">🔊 읽어주기</button>
+            <button class="btn danger" id="sosBtn">위험 증상 있음</button>
+          </div>
+          <div class="note" id="note" role="status"></div>
+        </div>
+        <div class="sos" id="sos" role="alertdialog" aria-labelledby="sosTitle" hidden>
+          <strong id="sosTitle">즉시<br>119</strong>
+          <p>말이 어눌하거나, 심하게 졸려 하거나, 혼란스러워하면<br><b>점수와 상관없이 바로 119에 신고하세요.</b></p>
+          <p>시연 화면이라 실제 전화는 걸리지 않습니다.</p>
+          <button class="btn" id="sosClose">돌봄 화면으로 돌아가기</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="analysis">
+    <div class="pane-title">AI 도시 분석 상황판</div>
+    <div class="board">
+      <div class="wide scenes">
+        <button data-scene="calm" aria-pressed="false"><span class="dot" style="background:var(--ok)"></span>평상시<small>5℃ · 1일 전 연락</small></button>
+        <button data-scene="care" aria-pressed="true"><span class="dot" style="background:#eab308"></span>주의 필요<small>-5℃ · 2일 전 연락</small></button>
+        <button data-scene="urgent" aria-pressed="false"><span class="dot" style="background:var(--bad)"></span>긴급 상황<small>-12℃ · 3일 전 연락</small></button>
+      </div>
+
+      <div class="card">
+        <div class="head"><h2>우리 동네 지도</h2><span class="muted">예시 지도</span></div>
+        <svg viewBox="0 0 360 250" role="img" aria-label="어르신 집, 복지관, 한파 쉼터의 위치를 그린 예시 지도">
+          <rect width="360" height="250" rx="12" fill="#eef2ec"/>
+          <path d="M0 196 C90 170 170 232 360 188 L360 214 C190 254 100 196 0 222Z" fill="#cfe3f5"/>
+          <g stroke="#fff" stroke-width="12" fill="none"><path d="M0 82H360"/><path d="M112 0V250"/><path d="M252 0V250"/></g>
+          <g fill="#dde3da"><rect x="18" y="16" width="70" height="44" rx="6"/><rect x="136" y="14" width="92" height="48" rx="6"/><rect x="276" y="20" width="62" height="40" rx="6"/><rect x="18" y="104" width="70" height="54" rx="6"/><rect x="276" y="104" width="62" height="54" rx="6"/></g>
+          <path d="M70 134H112V82H252V128" stroke="#c2410c" stroke-width="4" stroke-dasharray="7 6" fill="none"/>
+          <g font-size="13" font-weight="700" text-anchor="middle" fill="#152033">
+            <circle cx="70" cy="134" r="22" style="fill:var(--state)" opacity=".2"/><circle cx="70" cy="134" r="10" style="fill:var(--state)" stroke="#fff" stroke-width="3"/><text x="62" y="173">어르신 댁</text>
+            <circle cx="252" cy="128" r="10" fill="#2563eb" stroke="#fff" stroke-width="3"/><text x="307" y="133">복지관</text>
+            <circle cx="182" cy="82" r="10" fill="#7c3aed" stroke="#fff" stroke-width="3"/><text x="182" y="107">한파 쉼터</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="card">
+        <div class="head"><h2>전공 점수표</h2><span class="muted">간호 · 사회복지 기준</span></div>
+        <div id="factors"></div>
+        <div class="total"><span>위험 점수</span><b><span id="total">53</span>점</b></div>
+      </div>
+
+      <div class="card wide">
+        <div class="head"><h2>AI가 이렇게 판단했어요</h2><span class="muted">0~39 안정 · 40~69 주의 · 70~100 긴급</span></div>
+        <ul class="reasons" id="reasons"></ul>
+      </div>
+
+      <div class="card wide">
+        <h2>현장 상황 조절</h2>
+        <div class="sliders">
+          <div><label for="temp">바깥 기온 <output id="tempOut"></output></label><input type="range" id="temp" min="-15" max="10" value="-5"></div>
+          <div><label for="use">난방 사용량 (평소 대비) <output id="useOut"></output></label><input type="range" id="use" min="20" max="100" value="60"></div>
+          <div><label for="body">몸 상태 <output id="bodyOut"></output></label><input type="range" id="body" min="0" max="2" value="1"></div>
+          <div><label for="days">마지막 연락 <output id="daysOut"></output></label><input type="range" id="days" min="0" max="5" value="2"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>팀이 정한 규칙으로 계산하는 시연이며 의학적으로 검증되지 않았습니다. 최종 판단은 사람이 합니다.</footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const SCENES = { calm:[5,92,1,1], care:[-5,60,1,2], urgent:[-12,28,2,3] };
+const BODY = [["질환 없음",30],["만성질환",60],["만성질환 + 오늘 아픔",100]];
+const LEVELS = {
+  ok:{name:"안정", message:"정기 안부 확인을 유지하세요.", todo:["정기 안부 전화하기","난방기 작동 확인하기","다음 연락일 정하기"]},
+  warn:{name:"주의 필요", message:"오늘 안에 전화하고 난방비 걱정을 확인하세요.", todo:["오늘 안에 전화하기","난방비 걱정 여쭤보기","에너지바우처 확인하기"]},
+  bad:{name:"긴급", message:"지금 전화하고, 안 받으면 바로 방문하세요.", todo:["지금 바로 전화하기","안 받으면 방문하기","담당 기관에 알리기"]}
+};
+let level = "", score = 0;
+
+function update(){
+  const t = +$("temp").value, u = +$("use").value, b = +$("body").value, d = +$("days").value;
+  const clamp = n => Math.max(0, Math.min(100, n));
+  const factors = [
+    ["난방 참는 정도", 30, clamp((100-u)*1.25)],
+    ["몸의 취약함", 25, BODY[b][1]],
+    ["바깥 추위", 25, clamp((10-t)*4)],
+    ["연락 공백", 20, clamp(d*20)]
+  ];
+  score = Math.round(factors.reduce((s,f) => s + f[1]*f[2], 0) / 100);
+  const next = score >= 70 ? "bad" : score >= 40 ? "warn" : "ok";
+
+  $("tempOut").textContent = t + "℃";
+  $("useOut").textContent = u + "%";
+  $("bodyOut").textContent = BODY[b][0];
+  $("daysOut").textContent = d ? d + "일 전" : "오늘";
+  $("score").textContent = $("total").textContent = score;
+
+  $("factors").innerHTML = factors.map(([name,max,v]) =>
+    `<div class="factor"><div><span>${name}</span><b>${+(max*v/100).toFixed(1)} / ${max}</b></div><div class="track"><div class="fill" style="width:${v}%"></div></div></div>`).join("");
+
+  $("reasons").innerHTML = [
+    u < 100 ? `난방을 평소의 <b>${u}%</b>만 쓰고 있어요.` : "난방을 평소만큼 쓰고 있어요.",
+    `바깥 기온은 <b>${t}℃</b>, 몸 상태는 <b>${BODY[b][0]}</b>이에요.`,
+    d ? `마지막 연락이 <b>${d}일 전</b>이에요.` : "오늘 연락이 닿았어요."
+  ].map(x => `<li>${x}</li>`).join("");
+
+  if (next !== level){
+    level = next;
+    document.body.dataset.level = level;
+    $("level").textContent = LEVELS[level].name;
+    $("message").textContent = LEVELS[level].message;
+    $("todo").innerHTML = LEVELS[level].todo.map(x =>
+      `<li><button aria-pressed="false"><span class="box" aria-hidden="true">✓</span>${x}</button></li>`).join("");
+  }
+  const now = [t,u,b,d].join();
+  document.querySelectorAll("[data-scene]").forEach(el =>
+    el.setAttribute("aria-pressed", SCENES[el.dataset.scene].join() === now));
+  $("note").textContent = "";
+}
+
+document.querySelectorAll("input[type=range]").forEach(el => el.addEventListener("input", update));
+document.querySelectorAll("[data-scene]").forEach(el => el.addEventListener("click", () => {
+  ["temp","use","body","days"].forEach((id,i) => $(id).value = SCENES[el.dataset.scene][i]);
+  level = "";
+  update();
+}));
+$("todo").addEventListener("click", e => {
+  const btn = e.target.closest("button");
+  if (btn) btn.setAttribute("aria-pressed", btn.getAttribute("aria-pressed") !== "true");
+});
+$("call").addEventListener("click", () => $("note").textContent = "시연 화면이라 전화는 걸리지 않아요. 먼저 여쭤볼 말: “어르신, 지금 방은 따뜻하세요? 난방비가 걱정되진 않으세요?”");
+$("support").addEventListener("click", () => $("note").textContent = "에너지바우처, 긴급복지 지원 대상인지 행정복지센터에 확인해 주세요. 조건은 해마다 달라질 수 있어요.");
+$("speak").addEventListener("click", () => {
+  const text = `김 어르신, ${LEVELS[level].name}, ${score}점입니다. ${LEVELS[level].message}`;
+  if (!("speechSynthesis" in window)) { $("note").textContent = "이 브라우저는 읽어주기를 지원하지 않아요. " + text; return; }
+  speechSynthesis.cancel();
+  const voice = new SpeechSynthesisUtterance(text);
+  voice.lang = "ko-KR";
+  voice.onerror = e => { if (e.error !== "canceled" && e.error !== "interrupted") $("note").textContent = "소리를 재생하지 못했어요. " + text; };
+  speechSynthesis.speak(voice);
+});
+$("sosBtn").addEventListener("click", () => { $("sos").hidden = false; $("sosClose").focus(); });
+$("sosClose").addEventListener("click", () => { $("sos").hidden = true; $("sosBtn").focus(); });
+
+const tabs = document.querySelectorAll("[data-tab]");
+tabs.forEach(tab => tab.addEventListener("click", () => {
+  tabs.forEach(x => x.setAttribute("aria-selected", x === tab));
+  document.querySelectorAll("main>section").forEach(s => s.classList.toggle("active", s.id === tab.dataset.tab));
+  scrollTo(0,0);
+}));
+
+update();
+</script>
+</body>
+</html>
