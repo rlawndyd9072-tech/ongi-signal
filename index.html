@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>온기신호등</title>
-<meta name="claude:search" content="추위를 참는 어르신을 먼저 찾도록 돕는 돌봄 안내 시연 화면. 생활지원사용 휴대폰 화면과 AI 분석 상황판이 나란히 있고, 조절 막대를 움직이면 위험 점수와 할 일이 바뀝니다. 가상 데이터와 규칙 기반 점수를 사용합니다.">
+<meta name="claude:search" content="추위를 참는 어르신을 먼저 찾도록 돕는 돌봄 안내 시연 화면. 생활지원사용 휴대폰 화면과 AI 분석 상황판이 나란히 있고, 가상 도시 지도에서 동네를 고르거나 조절 막대를 움직이면 위험 점수, 방문 순서, 할 일이 바뀝니다. 가상 데이터와 규칙 기반 점수를 사용합니다.">
 <style>
 /* layout: phone 38% | dashboard 62%, tabs under 900px */
 :root{
@@ -67,6 +67,20 @@ h2{font-size:15px;margin-bottom:10px}
 .btn.danger{grid-column:1/-1;background:var(--bad);border-color:var(--bad);color:#fff}
 .note{font-size:13px;background:#eef2ff;border-radius:12px;padding:10px 12px}
 .note:empty{display:none}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pick .btn{font-size:13px;padding:10px 6px;text-align:center}
+label.btn{cursor:pointer;display:block}
+.file{position:absolute;width:1px;height:1px;opacity:0}
+.file:focus-visible+label{outline:3px solid #2563eb;outline-offset:2px}
+.sub{font-size:12px;color:var(--sub);margin:10px 0 6px}
+#preview{display:block;width:100%;height:180px;object-fit:contain;background:#e9edf2;border-radius:12px;margin-top:10px}
+#preview[hidden],#analyze[hidden]{display:none}
+#analyze{width:100%;margin-top:8px;background:var(--brand);border-color:var(--brand);color:#fff}
+#analyze:disabled{opacity:.7;cursor:wait}
+#result:not(:empty){margin-top:10px;background:#f6f7f9;border-radius:12px;padding:12px;font-size:13px}
+#result h3{font-size:14px;margin-bottom:6px}
+#result ol{padding-left:18px}
+#result .choices{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .sos{position:absolute;inset:0;background:var(--bad);color:#fff;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:32px;text-align:center}
 .sos[hidden]{display:none}
 .sos strong{font-size:44px;line-height:1.2}
@@ -83,6 +97,19 @@ h2{font-size:15px;margin-bottom:10px}
 .head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 svg{display:block;width:100%;height:auto}
 .factor{margin-bottom:12px}
+.city{display:grid;grid-template-columns:3fr 2fr;gap:16px;align-items:start}
+.city>*{min-width:0}
+.city svg{aspect-ratio:520/320}
+.pin{cursor:pointer;outline:none}
+.pin .ring{fill:none;stroke:transparent;stroke-width:3}
+.pin[aria-pressed="true"] .ring,.pin:focus-visible .ring{stroke:var(--ink)}
+.rank{list-style:none;display:flex;flex-direction:column;gap:6px}
+.rank button{width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:12px;padding:7px 10px;font-size:13px}
+.rank button[aria-pressed="true"]{border-color:var(--ink)}
+.rank span{display:flex;justify-content:space-between;gap:8px;font-weight:700;margin-bottom:4px}
+.rank .track{display:block;height:7px}
+.rank .fill{display:block}
+.info{margin-top:10px;background:#f6f7f9;border-radius:10px;padding:10px 12px;font-size:13px}
 .factor div{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px}
 .factor b{font-variant-numeric:tabular-nums}
 .track{height:10px;border-radius:99px;background:#edf0f4;overflow:hidden}
@@ -91,14 +118,21 @@ svg{display:block;width:100%;height:auto}
 .total b{color:var(--state);font-size:20px}
 .reasons{list-style:none;display:flex;flex-direction:column;gap:8px}
 .reasons li{border-left:4px solid var(--state);background:#f6f7f9;border-radius:0 10px 10px 0;padding:8px 12px;font-size:14px}
-.sliders{display:grid;grid-template-columns:1fr 1fr;gap:16px 28px}
+.sliders{display:flex;flex-direction:column;gap:14px}
+.scorecard{border-top:5px solid var(--state)}
+.formula{font-size:12px;color:var(--sub);margin-bottom:10px;font-variant-numeric:tabular-nums}
+.state{font-style:normal;font-size:12px;color:#fff;background:var(--state);border-radius:99px;padding:2px 10px;margin-left:6px}
 .sliders label{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:14px}
 .sliders output{color:var(--brand);font-weight:800;font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;accent-color:var(--brand);height:32px}
 footer{grid-column:1/-1;text-align:center;font-size:12px;color:var(--sub)}
 @media (prefers-reduced-motion:reduce){.fill{transition:none}}
 
-@media (max-width:1150px){.board{grid-template-columns:1fr}}
+@media (min-width:901px) and (min-height:600px){
+  #citizen{position:sticky;top:12px}
+  .screen{height:clamp(480px,calc(100vh - 76px),760px)}
+}
+@media (max-width:1150px){.board,.city{grid-template-columns:1fr}}
 @media (max-width:900px){
   header{padding:12px 16px}
   .badge,header p,.pane-title{display:none}
@@ -112,10 +146,10 @@ footer{grid-column:1/-1;text-align:center;font-size:12px;color:var(--sub)}
   .screen{height:auto;min-height:640px;background:none;border-radius:0;overflow:visible}
   .statusbar{display:none}
   .app{padding:0;overflow:visible}
-  .sos{border-radius:18px;justify-content:flex-start;padding-top:64px}
+  .sos{position:fixed;z-index:10;overflow-y:auto}
   footer{margin-top:16px}
 }
-@media (max-width:520px){.sliders{grid-template-columns:1fr}.scenes{gap:6px}.scenes button{padding:10px 8px;font-size:13px}}
+@media (max-width:520px){.scenes{gap:6px}.scenes button{padding:10px 8px;font-size:13px}}
 </style>
 </head>
 <body data-level="warn">
@@ -141,11 +175,11 @@ footer{grid-column:1/-1;text-align:center;font-size:12px;color:var(--sub)}
         <div class="statusbar" aria-hidden="true"><span>8:40</span><span class="island"></span><span>78%</span></div>
         <div class="app">
           <div class="card who">
-            <div class="avatar" aria-hidden="true">김</div>
-            <div><b>김○○ 어르신</b><small>78세 · 혼자 거주 · 방문 대상</small></div>
+            <div class="avatar" aria-hidden="true" id="avatar">김</div>
+            <div><b id="name">김○○ 어르신</b><small id="profile">78세 · 햇살동 · 혼자 거주</small></div>
           </div>
           <div class="card signal" aria-live="polite">
-            <span class="pill" id="level">주의 필요</span>
+            <span class="pill" id="level">주의</span>
             <div class="score"><b id="score">53</b><span> / 100</span></div>
             <p id="message">오늘 안에 전화하고 난방비 걱정을 확인하세요.</p>
           </div>
@@ -160,6 +194,22 @@ footer{grid-column:1/-1;text-align:center;font-size:12px;color:var(--sub)}
             <button class="btn danger" id="sosBtn">위험 증상 있음</button>
           </div>
           <div class="note" id="note" role="status"></div>
+          <div class="card">
+            <h2>📷 현장 사진 확인</h2>
+            <div class="pick">
+              <div><input class="file" type="file" id="camera" accept="image/*" capture="environment"><label class="btn" for="camera">사진 찍기</label></div>
+              <div><input class="file" type="file" id="album" accept="image/*"><label class="btn" for="album">사진 고르기</label></div>
+            </div>
+            <p class="sub">카메라가 안 되면 예시 현장 사진 2장 체험 (그림)</p>
+            <div class="pick">
+              <button class="btn" data-sample="cold">① 꺼진 보일러</button>
+              <button class="btn" data-sample="plug">② 문어발 콘센트</button>
+            </div>
+            <img id="preview" alt="선택한 현장 사진 미리보기" hidden>
+            <button class="btn" id="analyze" hidden>AI 현장 확인</button>
+            <div id="result" aria-live="polite"></div>
+            <p class="sub">사진은 저장하거나 전송하지 않아요. 촬영 전 동의를 받고, 얼굴은 찍지 마세요.</p>
+          </div>
         </div>
         <div class="sos" id="sos" role="alertdialog" aria-labelledby="sosTitle" hidden>
           <strong id="sosTitle">즉시<br>119</strong>
@@ -174,6 +224,30 @@ footer{grid-column:1/-1;text-align:center;font-size:12px;color:var(--sub)}
   <section id="analysis">
     <div class="pane-title">AI 도시 분석 상황판</div>
     <div class="board">
+      <div class="card wide">
+        <div class="head"><h2>온기시 방문 우선순위 지도</h2><span class="muted">가상 도시 · 동네를 눌러보세요</span></div>
+        <div class="city">
+          <div>
+            <svg id="map" viewBox="0 0 520 320" role="group" aria-label="가상 도시 온기시의 동네 5곳 지도">
+              <rect width="520" height="320" rx="12" fill="#eef2ec"/>
+              <path d="M0 262 C130 228 250 306 520 236 L520 270 C270 336 130 262 0 296Z" fill="#cfe3f5"/>
+              <g stroke="#fff" stroke-width="12" fill="none"><path d="M0 108H520"/><path d="M0 208H520"/><path d="M168 0V320"/><path d="M350 0V320"/></g>
+              <path id="route" fill="none" stroke="#c2410c" stroke-width="4" stroke-dasharray="8 6" stroke-linejoin="round"/>
+              <g font-size="15" font-weight="700" text-anchor="middle" fill="#152033">
+                <rect x="248" y="150" width="22" height="22" rx="5" fill="#2563eb"/><text x="259" y="192">복지관</text>
+                <circle cx="300" cy="44" r="11" fill="#7c3aed"/><text x="300" y="76">한파 쉼터</text>
+              </g>
+              <g id="pins" font-size="16" font-weight="800" text-anchor="middle"></g>
+            </svg>
+            <p class="info" id="info" aria-live="polite"></p>
+          </div>
+          <div>
+            <ul class="rank" id="rank"></ul>
+            <p class="muted" style="margin-top:8px">점선: 복지관에서 출발해 점수가 높은 순서로 최대 3곳 방문 (주의 이상)</p>
+          </div>
+        </div>
+      </div>
+
       <div class="wide scenes">
         <button data-scene="calm" aria-pressed="false"><span class="dot" style="background:var(--ok)"></span>평상시<small>5℃ · 1일 전 연락</small></button>
         <button data-scene="care" aria-pressed="true"><span class="dot" style="background:#eab308"></span>주의 필요<small>-5℃ · 2일 전 연락</small></button>
@@ -181,40 +255,25 @@ footer{grid-column:1/-1;text-align:center;font-size:12px;color:var(--sub)}
       </div>
 
       <div class="card">
-        <div class="head"><h2>우리 동네 지도</h2><span class="muted">예시 지도</span></div>
-        <svg viewBox="0 0 360 250" role="img" aria-label="어르신 집, 복지관, 한파 쉼터의 위치를 그린 예시 지도">
-          <rect width="360" height="250" rx="12" fill="#eef2ec"/>
-          <path d="M0 196 C90 170 170 232 360 188 L360 214 C190 254 100 196 0 222Z" fill="#cfe3f5"/>
-          <g stroke="#fff" stroke-width="12" fill="none"><path d="M0 82H360"/><path d="M112 0V250"/><path d="M252 0V250"/></g>
-          <g fill="#dde3da"><rect x="18" y="16" width="70" height="44" rx="6"/><rect x="136" y="14" width="92" height="48" rx="6"/><rect x="276" y="20" width="62" height="40" rx="6"/><rect x="18" y="104" width="70" height="54" rx="6"/><rect x="276" y="104" width="62" height="54" rx="6"/></g>
-          <path d="M70 134H112V82H252V128" stroke="#c2410c" stroke-width="4" stroke-dasharray="7 6" fill="none"/>
-          <g font-size="13" font-weight="700" text-anchor="middle" fill="#152033">
-            <circle cx="70" cy="134" r="22" style="fill:var(--state)" opacity=".2"/><circle cx="70" cy="134" r="10" style="fill:var(--state)" stroke="#fff" stroke-width="3"/><text x="62" y="173">어르신 댁</text>
-            <circle cx="252" cy="128" r="10" fill="#2563eb" stroke="#fff" stroke-width="3"/><text x="307" y="133">복지관</text>
-            <circle cx="182" cy="82" r="10" fill="#7c3aed" stroke="#fff" stroke-width="3"/><text x="182" y="107">한파 쉼터</text>
-          </g>
-        </svg>
-      </div>
-
-      <div class="card">
-        <div class="head"><h2>전공 점수표</h2><span class="muted">간호 · 사회복지 기준</span></div>
-        <div id="factors"></div>
-        <div class="total"><span>위험 점수</span><b><span id="total">53</span>점</b></div>
-      </div>
-
-      <div class="card wide">
-        <div class="head"><h2>AI가 이렇게 판단했어요</h2><span class="muted">0~39 안정 · 40~69 주의 · 70~100 긴급</span></div>
-        <ul class="reasons" id="reasons"></ul>
-      </div>
-
-      <div class="card wide">
-        <h2>현장 상황 조절</h2>
+        <div class="head"><h2>현장 상황 조절</h2><span class="muted">움직이면 바로 계산</span></div>
         <div class="sliders">
           <div><label for="temp">바깥 기온 <output id="tempOut"></output></label><input type="range" id="temp" min="-15" max="10" value="-5"></div>
           <div><label for="use">난방 사용량 (평소 대비) <output id="useOut"></output></label><input type="range" id="use" min="20" max="100" value="60"></div>
           <div><label for="body">몸 상태 <output id="bodyOut"></output></label><input type="range" id="body" min="0" max="2" value="1"></div>
           <div><label for="days">마지막 연락 <output id="daysOut"></output></label><input type="range" id="days" min="0" max="5" value="2"></div>
         </div>
+      </div>
+
+      <div class="card scorecard">
+        <div class="head"><h2>AI 판단 점수표</h2><span class="muted">합계 100%</span></div>
+        <div id="factors"></div>
+        <p class="formula" id="formula"></p>
+        <div class="total"><span>종합 AI 점수 <em class="state" id="stateName">주의</em></span><b><span id="total">53</span>점</b></div>
+      </div>
+
+      <div class="card wide">
+        <div class="head"><h2>AI가 이렇게 판단했어요</h2><span class="muted">0~39 안심 · 40~69 주의 · 70~100 위험</span></div>
+        <ul class="reasons" id="reasons"></ul>
       </div>
     </div>
   </section>
@@ -227,23 +286,75 @@ const $ = id => document.getElementById(id);
 const SCENES = { calm:[5,92,1,1], care:[-5,60,1,2], urgent:[-12,28,2,3] };
 const BODY = [["질환 없음",30],["만성질환",60],["만성질환 + 오늘 아픔",100]];
 const LEVELS = {
-  ok:{name:"안정", message:"정기 안부 확인을 유지하세요.", todo:["정기 안부 전화하기","난방기 작동 확인하기","다음 연락일 정하기"]},
-  warn:{name:"주의 필요", message:"오늘 안에 전화하고 난방비 걱정을 확인하세요.", todo:["오늘 안에 전화하기","난방비 걱정 여쭤보기","에너지바우처 확인하기"]},
-  bad:{name:"긴급", message:"지금 전화하고, 안 받으면 바로 방문하세요.", todo:["지금 바로 전화하기","안 받으면 방문하기","담당 기관에 알리기"]}
+  ok:{name:"안심", message:"정기 안부 확인을 유지하세요.", todo:["정기 안부 전화하기","난방기 작동 확인하기","다음 연락일 정하기"]},
+  warn:{name:"주의", message:"오늘 안에 전화하고 난방비 걱정을 확인하세요.", todo:["오늘 안에 전화하기","난방비 걱정 여쭤보기","에너지바우처 확인하기"]},
+  bad:{name:"위험", message:"지금 전화하고, 안 받으면 바로 방문하세요.", todo:["지금 바로 전화하기","안 받으면 방문하기","담당 기관에 알리기"]}
 };
-let level = "", score = 0;
+// 가상 도시 '온기시'의 예시 데이터 (실존 인물·지역 아님)
+// use: 평소 대비 난방 사용량(%), body: 몸 상태(0~2), days: 마지막 연락 후 지난 날
+const HOMES = [
+  {dong:"햇살동", sur:"김", age:78, x:80,  y:60,  use:60, body:1, days:2, house:"35년 된 다세대주택 2층", health:"고혈압", heat:"도시가스", shelter:"도보 6분", alone:142},
+  {dong:"언덕동", sur:"이", age:83, x:430, y:62,  use:35, body:2, days:1, house:"언덕 위 단독주택", health:"만성 폐질환, 감기 기운", heat:"기름보일러", shelter:"도보 18분", alone:187},
+  {dong:"새싹동", sur:"박", age:75, x:258, y:250, use:95, body:0, days:0, house:"임대아파트 7층", health:"특이 질환 없음", heat:"지역난방", shelter:"도보 4분", alone:96},
+  {dong:"강변동", sur:"최", age:81, x:442, y:176, use:30, body:1, days:4, house:"강가 반지하", health:"당뇨", heat:"전기장판", shelter:"도보 12분", alone:121},
+  {dong:"시장동", sur:"정", age:69, x:82,  y:172, use:75, body:1, days:1, house:"상가 옥탑방", health:"관절염", heat:"도시가스", shelter:"도보 8분", alone:108}
+];
+const HUB = [259,161];
+let current = 0, level = "", score = 0;
+
+const clamp = n => Math.max(0, Math.min(100, n));
+const factorsOf = (h, t) => [
+  ["난방 참는 정도", 30, clamp((100-h.use)*1.25)],
+  ["몸의 취약함", 25, BODY[h.body][1]],
+  ["바깥 추위", 25, clamp((10-t)*4)],
+  ["연락 공백", 20, clamp(h.days*20)]
+];
+const scoreOf = factors => Math.round(factors.reduce((s,f) => s + f[1]*f[2], 0) / 100);
+const levelOf = n => n >= 70 ? "bad" : n >= 40 ? "warn" : "ok";
+const COLOR = {ok:"#15803d", warn:"#a16207", bad:"#c81e1e"};
+
+function drawCity(t){
+  const list = HOMES.map((h,i) => {
+    const n = scoreOf(factorsOf(h, t));
+    return {h, i, n, lv:levelOf(n)};
+  });
+  const order = [...list].sort((a,b) => b.n - a.n);
+  const stops = order.filter(o => o.n >= 40).slice(0,3);
+  $("route").setAttribute("d", stops.length ? "M" + [HUB, ...stops.map(o => [o.h.x, o.h.y])].join(" L") : "");
+  const focused = document.activeElement?.closest("#pins,#rank") ? document.activeElement : null;
+  const keep = focused && [focused.closest("#pins,#rank").id, focused.dataset.home];
+  $("pins").innerHTML = list.map(o =>
+    `<g class="pin" data-home="${o.i}" role="button" tabindex="0" aria-pressed="${o.i===current}" aria-label="${o.h.dong} ${o.n}점 ${LEVELS[o.lv].name}">
+      <circle class="ring" cx="${o.h.x}" cy="${o.h.y}" r="27"/>
+      <circle cx="${o.h.x}" cy="${o.h.y}" r="21" fill="${COLOR[o.lv]}" stroke="#fff" stroke-width="3"/>
+      <text x="${o.h.x}" y="${o.h.y+6}" fill="#fff">${o.n}</text>
+      <text x="${o.h.x}" y="${o.h.y+44}" fill="#152033">${o.h.dong}</text></g>`).join("");
+  $("rank").innerHTML = order.map((o,r) =>
+    `<li><button data-home="${o.i}" aria-pressed="${o.i===current}"><span>${r+1}. ${o.h.dong} ${o.h.sur}○○<em style="font-style:normal;color:${COLOR[o.lv]}">${o.n}점 ${LEVELS[o.lv].name}</em></span><span class="track"><span class="fill" style="width:${o.n}%;background:${COLOR[o.lv]}"></span></span></button></li>`).join("");
+  if (keep) document.querySelector(`#${keep[0]} [data-home="${keep[1]}"]`)?.focus();
+  const h = HOMES[current];
+  $("info").innerHTML = `<b>${h.dong} ${h.sur}○○ (${h.age}세)</b> · ${h.house}<br>건강: ${h.health} · 난방: ${h.heat} · 쉼터: ${h.shelter}<br>이 동네 홀로 사는 어르신 ${h.alone}명 (가상)`;
+}
+
+function select(i){
+  current = i; level = "";
+  const h = HOMES[i];
+  $("use").value = h.use; $("body").value = h.body; $("days").value = h.days;
+  $("name").textContent = h.sur + "○○ 어르신";
+  $("avatar").textContent = h.sur;
+  $("profile").textContent = `${h.age}세 · ${h.dong} · 혼자 거주`;
+  $("sos").hidden = true;
+  setPhoto("", "");
+  update();
+}
 
 function update(){
   const t = +$("temp").value, u = +$("use").value, b = +$("body").value, d = +$("days").value;
   const clamp = n => Math.max(0, Math.min(100, n));
-  const factors = [
-    ["난방 참는 정도", 30, clamp((100-u)*1.25)],
-    ["몸의 취약함", 25, BODY[b][1]],
-    ["바깥 추위", 25, clamp((10-t)*4)],
-    ["연락 공백", 20, clamp(d*20)]
-  ];
-  score = Math.round(factors.reduce((s,f) => s + f[1]*f[2], 0) / 100);
-  const next = score >= 70 ? "bad" : score >= 40 ? "warn" : "ok";
+  Object.assign(HOMES[current], {use:u, body:b, days:d});
+  const factors = factorsOf(HOMES[current], t);
+  score = scoreOf(factors);
+  const next = levelOf(score);
 
   $("tempOut").textContent = t + "℃";
   $("useOut").textContent = u + "%";
@@ -252,7 +363,10 @@ function update(){
   $("score").textContent = $("total").textContent = score;
 
   $("factors").innerHTML = factors.map(([name,max,v]) =>
-    `<div class="factor"><div><span>${name}</span><b>${+(max*v/100).toFixed(1)} / ${max}</b></div><div class="track"><div class="fill" style="width:${v}%"></div></div></div>`).join("");
+    `<div class="factor"><div><span>${name} <small class="muted">${max}%</small></span><b>${+(max*v/100).toFixed(1)} / ${max}점</b></div><div class="track"><div class="fill" style="width:${v}%"></div></div></div>`).join("");
+
+  $("formula").textContent = factors.map(([,max,v]) => +(max*v/100).toFixed(1)).join(" + ") + " = " + score + "점 (반올림)";
+  $("stateName").textContent = LEVELS[next].name;
 
   $("reasons").innerHTML = [
     u < 100 ? `난방을 평소의 <b>${u}%</b>만 쓰고 있어요.` : "난방을 평소만큼 쓰고 있어요.",
@@ -272,6 +386,7 @@ function update(){
   document.querySelectorAll("[data-scene]").forEach(el =>
     el.setAttribute("aria-pressed", SCENES[el.dataset.scene].join() === now));
   $("note").textContent = "";
+  drawCity(t);
 }
 
 document.querySelectorAll("input[type=range]").forEach(el => el.addEventListener("input", update));
@@ -287,8 +402,10 @@ $("todo").addEventListener("click", e => {
 $("call").addEventListener("click", () => $("note").textContent = "시연 화면이라 전화는 걸리지 않아요. 먼저 여쭤볼 말: “어르신, 지금 방은 따뜻하세요? 난방비가 걱정되진 않으세요?”");
 $("support").addEventListener("click", () => $("note").textContent = "에너지바우처, 긴급복지 지원 대상인지 행정복지센터에 확인해 주세요. 조건은 해마다 달라질 수 있어요.");
 $("speak").addEventListener("click", () => {
-  const text = `김 어르신, ${LEVELS[level].name}, ${score}점입니다. ${LEVELS[level].message}`;
+  const text = `${HOMES[current].sur} 어르신, ${LEVELS[level].name}, ${score}점입니다. ${LEVELS[level].message}`;
   if (!("speechSynthesis" in window)) { $("note").textContent = "이 브라우저는 읽어주기를 지원하지 않아요. " + text; return; }
+  // 무음 모드나 일부 앱 안 브라우저는 오류 없이 소리만 안 날 수 있어 글도 함께 보여준다
+  $("note").textContent = "🔊 " + text + " (소리가 안 나면 음량과 무음 모드를 확인하거나, Safari·Chrome으로 열어주세요.)";
   speechSynthesis.cancel();
   const voice = new SpeechSynthesisUtterance(text);
   voice.lang = "ko-KR";
@@ -297,6 +414,76 @@ $("speak").addEventListener("click", () => {
 });
 $("sosBtn").addEventListener("click", () => { $("sos").hidden = false; $("sosClose").focus(); });
 $("sosClose").addEventListener("click", () => { $("sos").hidden = true; $("sosBtn").focus(); });
+
+const pick = e => {
+  const el = e.target.closest("[data-home]");
+  if (el) select(+el.dataset.home);
+};
+$("pins").addEventListener("click", pick);
+$("rank").addEventListener("click", pick);
+$("pins").addEventListener("keydown", e => {
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(e); }
+});
+
+const art = body => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" font-family="sans-serif" font-weight="700" text-anchor="middle">${body}</svg>`);
+const SAMPLES = {
+  cold: art(`<rect width="320" height="200" fill="#cfd8e6"/><rect x="34" y="38" width="130" height="124" rx="14" fill="#fff"/><rect x="50" y="54" width="98" height="52" rx="6" fill="#1f2937"/><text x="99" y="89" font-size="28" fill="#93c5fd">8℃</text><text x="99" y="138" font-size="17" fill="#475569">난방 꺼짐</text><rect x="196" y="30" width="96" height="112" fill="#eaf4ff" stroke="#64748b" stroke-width="6"/><path d="M244 30V142M196 86H292" stroke="#64748b" stroke-width="4"/><text x="220" y="70" font-size="26" fill="#60a5fa">❄</text><text x="268" y="122" font-size="26" fill="#60a5fa">❄</text><text x="160" y="190" font-size="12" fill="#475569">예시 그림</text>`),
+  plug: art(`<rect width="320" height="200" fill="#f1e7da"/><rect x="24" y="112" width="170" height="62" rx="8" fill="#b45309"/><text x="109" y="149" font-size="17" fill="#fff">전기장판</text><rect x="196" y="42" width="100" height="34" rx="6" fill="#fff" stroke="#64748b" stroke-width="3"/><g fill="#334155"><circle cx="214" cy="59" r="7"/><circle cx="236" cy="59" r="7"/><circle cx="258" cy="59" r="7"/><circle cx="280" cy="59" r="7"/></g><g stroke="#334155" stroke-width="5" fill="none"><path d="M214 59C200 110 160 80 150 112"/><path d="M236 59C236 140 290 100 300 170"/><path d="M258 59C270 130 210 130 220 180"/><path d="M280 59C310 90 260 120 318 130"/></g><text x="246" y="28" font-size="22">⚡</text><text x="160" y="192" font-size="12" fill="#475569">예시 그림</text>`)
+};
+const FINDINGS = {
+  cold: {title:"난방이 꺼져 실내가 매우 추워 보여요", steps:["어르신의 체온과 말투, 졸림을 먼저 확인하세요.","겉옷·담요를 드리고 난방을 켜도록 도와드리세요.","난방비 걱정을 여쭙고 에너지바우처를 확인하세요."]},
+  plug: {title:"멀티탭에 전열기구가 몰려 화재 위험이 있어 보여요", steps:["전열기구는 벽 콘센트에 따로 꽂아 주세요.","눌리거나 뜨거운 전선, 접힌 전기장판을 확인하세요.","담당 기관에 안전 점검을 요청하세요."]},
+  none: {title:"사진에서 고를 항목이 없어요", steps:["어르신께 불편한 점을 직접 여쭤보세요.","걱정되면 담당 기관과 함께 다시 확인하세요."]}
+};
+let photo = "", sample = "", timer = 0;
+
+function setPhoto(src, kind){
+  clearTimeout(timer);
+  if (photo.startsWith("blob:")) URL.revokeObjectURL(photo);
+  photo = src; sample = kind;
+  $("preview").hidden = $("analyze").hidden = !src;
+  if (src) $("preview").src = src; else $("preview").removeAttribute("src");
+  $("analyze").disabled = false;
+  $("analyze").textContent = "AI 현장 확인";
+  $("result").innerHTML = "";
+}
+function showFinding(key){
+  const f = FINDINGS[key];
+  $("result").innerHTML = `<h3>${f.title}</h3><ol>${f.steps.map(x => `<li>${x}</li>`).join("")}</ol><p class="sub">${sample ? "예시 그림에 미리 준비한 결과예요." : "직접 고른 항목에 따른 안내예요."} 최종 판단은 사람이 합니다.</p>`;
+  $("result").scrollIntoView({block:"nearest"});
+}
+$("camera").addEventListener("click", () => {
+  $("result").textContent = "카메라가 열리지 않거나 권한을 거절했다면, ‘사진 고르기’나 아래 예시 버튼을 눌러주세요.";
+});
+["camera","album"].forEach(id => $(id).addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (file) setPhoto(URL.createObjectURL(file), "");
+  e.target.value = "";
+}));
+document.querySelectorAll("[data-sample]").forEach(el => el.addEventListener("click", () => {
+  setPhoto(SAMPLES[el.dataset.sample], el.dataset.sample);
+  $("analyze").scrollIntoView({block:"nearest"});
+}));
+$("preview").addEventListener("error", () => {
+  setPhoto("", "");
+  $("result").textContent = "이 사진은 열 수 없어요. JPG나 PNG 사진으로 다시 골라주세요.";
+});
+$("analyze").addEventListener("click", () => {
+  $("analyze").disabled = true;
+  $("analyze").textContent = "분석 중…";
+  $("result").innerHTML = "";
+  timer = setTimeout(() => {
+    $("analyze").disabled = false;
+    $("analyze").textContent = "AI 현장 확인";
+    if (sample) return showFinding(sample);
+    $("result").innerHTML = `<h3>무엇이 보이는지 골라주세요</h3><p>이 시연판은 직접 올린 사진의 내용을 자동으로 알아보지 못해요.</p><div class="choices"><button class="btn" data-find="cold">난방이 꺼져 있고 추워요</button><button class="btn" data-find="plug">전열기구·전선이 위험해요</button><button class="btn" data-find="none">해당 없음</button></div>`;
+    $("result").scrollIntoView({block:"nearest"});
+  }, 1000);
+});
+$("result").addEventListener("click", e => {
+  const el = e.target.closest("[data-find]");
+  if (el) showFinding(el.dataset.find);
+});
 
 const tabs = document.querySelectorAll("[data-tab]");
 tabs.forEach(tab => tab.addEventListener("click", () => {
